@@ -1,10 +1,14 @@
-"""NoteCode backend: FastAPI + SQLite.
+"""NoteCode backend: FastAPI + SQLite (local) o Postgres/Neon (producción).
 
 Sirve el frontend estático y expone una API mínima para guardar y leer snippets.
 
     POST /api/snippets        -> crea un snippet y devuelve {"id": "..."}
     GET  /api/snippets/{id}   -> devuelve {"code", "language", "theme", "created_at"}
     GET  /{id}                -> index.html (el frontend carga el snippet)
+
+Base de datos:
+    - Si existe la variable DATABASE_URL (Neon/Postgres) se usa esa.
+    - Si no, SQLite en server/notecode.db (o NOTECODE_DB).
 """
 
 from __future__ import annotations
@@ -25,7 +29,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.getenv("NOTECODE_DB", ROOT / "server" / "notecode.db"))
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+USE_PG = bool(DATABASE_URL)
+_default_sqlite = Path("/tmp/notecode.db") if os.getenv("VERCEL") else ROOT / "server" / "notecode.db"
+DB_PATH = Path(os.getenv("NOTECODE_DB", _default_sqlite))
 MAX_CODE_CHARS = 100_000
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,32}$")
 
@@ -48,18 +55,27 @@ class SnippetOut(SnippetIn):
 
 @contextmanager
 def db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    """Conexión a la base. Devuelve (conn, ph) donde ph es el placeholder SQL."""
+    if USE_PG:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=10)
+        ph = "%s"
+    else:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        ph = "?"
     try:
-        yield conn
+        yield conn, ph
         conn.commit()
     finally:
         conn.close()
 
 
 def init_db() -> None:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with db() as conn:
+    with db() as (conn, _):
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS snippets (
@@ -90,17 +106,17 @@ def create_snippet(snippet: SnippetIn) -> dict:
     if not snippet.code.strip():
         raise HTTPException(422, "Code can't be empty")
     created_at = datetime.now(timezone.utc).isoformat()
-    with db() as conn:
+    with db() as (conn, ph):
         for _ in range(5):
-            snippet_id = secrets.token_urlsafe(6)  # 8 chars, URL-safe
-            try:
-                conn.execute(
-                    "INSERT INTO snippets (id, code, language, theme, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (snippet_id, snippet.code, snippet.language, snippet.theme, created_at),
-                )
+            snippet_id = secrets.token_urlsafe(6)  # 8 caracteres, seguro para URL
+            cur = conn.execute(
+                f"INSERT INTO snippets (id, code, language, theme, created_at) "
+                f"VALUES ({ph}, {ph}, {ph}, {ph}, {ph}) ON CONFLICT (id) DO NOTHING",
+                (snippet_id, snippet.code, snippet.language, snippet.theme, created_at),
+            )
+            if cur.rowcount == 1:
                 return {"id": snippet_id}
-            except sqlite3.IntegrityError:
-                continue  # colisión de id (muy improbable): reintenta
+            # colisión de id (muy improbable): reintenta con otro
     raise HTTPException(500, "Couldn't generate a unique id")
 
 
@@ -108,14 +124,19 @@ def create_snippet(snippet: SnippetIn) -> dict:
 def get_snippet(snippet_id: str) -> dict:
     if not ID_RE.match(snippet_id):
         raise HTTPException(404, "Snippet not found")
-    with db() as conn:
+    with db() as (conn, ph):
         row = conn.execute(
-            "SELECT code, language, theme, created_at FROM snippets WHERE id = ?",
+            f"SELECT code, language, theme, created_at FROM snippets WHERE id = {ph}",
             (snippet_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Snippet not found")
     return dict(row)
+
+
+@app.get("/api/health", include_in_schema=False)
+def health() -> dict:
+    return {"ok": True, "db": "postgres" if USE_PG else "sqlite"}
 
 
 # ---------- Frontend estático ----------

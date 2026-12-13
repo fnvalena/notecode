@@ -35,7 +35,9 @@ NoteCode lets you write code in a full editor (Monaco, the editor behind VS Code
 
 - HTML, CSS, vanilla JavaScript
 - [Monaco Editor](https://microsoft.github.io/monaco-editor/) (via cdnjs)
-- [FastAPI](https://fastapi.tiangolo.com/) + SQLite (Python standard library)
+- [FastAPI](https://fastapi.tiangolo.com/)
+- SQLite locally, Postgres ([Neon](https://neon.tech)) in production
+- Deployed on [Vercel](https://vercel.com)
 
 ## Project structure
 
@@ -69,13 +71,17 @@ pip install -r requirements.txt
 uvicorn server.main:app --reload
 ```
 
-Open http://127.0.0.1:8000. The database is created automatically at `server/notecode.db` (change it with the `NOTECODE_DB` env var).
+Or just double-click `iniciar.bat` on Windows. Open http://127.0.0.1:8000. The database is created automatically at `server/notecode.db` (change it with the `NOTECODE_DB` env var).
 
 > Opening `index.html` directly (or with Live Server) shows the UI, but sharing needs the backend running.
 
-## Deploy
+## Deploy (Vercel + Neon)
 
-The backend writes to SQLite, so it needs a server with persistent disk: an EC2 instance (uvicorn behind Nginx), Render or Railway with a volume. Serverless platforms like Vercel don't keep the SQLite file between requests.
+1. Import the repo in Vercel. `pyproject.toml` points Vercel to `server.main:app`.
+2. In the project, open **Storage → Neon → Create** and connect it. This adds the `DATABASE_URL` env var.
+3. Redeploy. Check `/api/health`: it should answer `{"db": "postgres"}`.
+
+Without `DATABASE_URL` the app falls back to SQLite, which is fine locally but not persistent on Vercel.
 
 ## Contact
 

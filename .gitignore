@@ -15,3 +15,5 @@ venv/
 server/*.db
 
 .venv/
+.vercel/
+.env*

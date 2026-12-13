@@ -1,0 +1,13 @@
+[project]
+name = "notecode"
+version = "1.0.0"
+description = "NoteCode - crea y comparte código con un link único (reto devChallenges)"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "psycopg[binary]>=3.1",
+]
+
+[tool.vercel]
+entrypoint = "server.main:app"
