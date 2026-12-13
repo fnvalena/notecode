@@ -6,9 +6,9 @@
 
 <div align="center">
   <h3>
-    <a href="#">Demo</a>
+    <a href="https://notecode-two.vercel.app">Demo</a>
     <span> | </span>
-    <a href="https://github.com/fnvalena">Solution</a>
+    <a href="https://github.com/fnvalena/notecode">Solution</a>
     <span> | </span>
     <a href="https://devchallenges.io/challenge/code-shraing-app-note-code">Challenge</a>
   </h3>
