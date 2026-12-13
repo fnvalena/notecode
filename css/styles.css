@@ -2,8 +2,8 @@
   --c-title: #121826;
   --c-text: #364153;
   --c-chip: #ced6e1;
-  --c-blue: #406aff;
-  --c-blue-hover: #3456d9;
+  --c-blue: #3a5ef0;  /* 5.2:1 con blanco (WCAG AA) */
+  --c-blue-hover: #2f4fd0;
   --c-disabled: #677489;
   --c-card: #ffffff;
   --c-card-dark: #1e1e1e;

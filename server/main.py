@@ -24,7 +24,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -150,6 +150,12 @@ INDEX = ROOT / "index.html"
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(ROOT / "resources" / "favicon.ico")
+
+
+@app.get("/robots.txt", include_in_schema=False, response_class=PlainTextResponse)
+def robots() -> str:
+    # Debe ir antes de la ruta /{snippet_id}, si no devolvería index.html
+    return "User-agent: *\nAllow: /\n"
 
 
 @app.get("/", include_in_schema=False)
