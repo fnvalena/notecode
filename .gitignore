@@ -1,0 +1,17 @@
+*.env
+
+*.fig
+*.xd
+
+.DS_Store
+.prettierignore
+
+
+# Python / backend
+__pycache__/
+*.pyc
+.venv/
+venv/
+server/*.db
+
+.venv/
